@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>파이썬 핵심 문법 마스터 20제</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chosen Palette: Warm Neutrals with Teal Accents (bg-stone-50, text-stone-800, accent-teal-600) -->
+    <!-- Application Structure Plan: Dashboard & Task-Oriented Workbook. 
+         Reasoning: The user requested 20 distinct practice problems. A dashboard provides an overview of the concepts covered (via Chart.js), while a two-pane layout (List on left, Details on right) allows users to seamlessly navigate between problems without reloading. An interactive 'Show Answer' feature encourages active recall before viewing the solution. -->
+    <!-- Visualization & Content Choices: 
+         1. Concept Distribution -> Goal: Inform -> Bar Chart (Chart.js) -> Hover for counts -> Shows which concepts are practiced most -> Canvas.
+         2. Problem List -> Goal: Organize -> Interactive List -> Click to load problem -> Facilitates navigation -> HTML/Tailwind JS.
+         3. Code Viewer -> Goal: Inform -> Hidden Block -> Toggle visibility -> Encourages practice before seeing answers -> HTML/JS.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background-color: #fafaf9; color: #292524; }
+        .chart-container { 
+            position: relative; 
+            width: 100%; 
+            max-width: 800px; 
+            margin-left: auto; 
+            margin-right: auto; 
+            height: 35vh; 
+            max-height: 350px; 
+        }
+        @media (min-width: 768px) { 
+            .chart-container { height: 400px; max-height: 400px; } 
+        }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f5f5f4; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #d6d3d1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #a8a29e; }
+        .code-block { font-family: 'Courier New', Courier, monospace; }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-stone-900 text-stone-50 px-6 py-4 flex justify-between items-center shadow-md shrink-0">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight">&#128013; 파이썬 핵심 문법 20제 워크북</h1>
+            <p class="text-sm text-stone-400 mt-1">반복문, 조건문, split, f-string, list, set, dict 등을 모두 포함한 실습 환경</p>
+        </div>
+        <div class="text-sm bg-stone-800 py-1 px-3 rounded-full border border-stone-700">
+            진행률: <span id="progress-text" class="font-bold text-teal-400">0 / 20</span>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex overflow-hidden">
+        
+        <!-- Left Sidebar: Problem List -->
+        <aside class="w-1/3 bg-white border-r border-stone-200 flex flex-col h-full shrink-0">
+            <div class="p-4 border-b border-stone-200 bg-stone-50">
+                <h2 class="font-bold text-lg text-stone-800">&#128450; 문제 목록</h2>
+                <p class="text-xs text-stone-500 mt-1">학습할 문제를 선택하세요. 우측에 상세 내용이 표시됩니다.</p>
+            </div>
+            <ul id="problem-list" class="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1">
+                <!-- List items will be injected by JS -->
+            </ul>
+        </aside>
+
+        <!-- Right Content Area -->
+        <section class="w-2/3 flex flex-col h-full bg-stone-50 overflow-y-auto custom-scrollbar">
+            
+            <!-- Dashboard Section (Visible initially) -->
+            <div id="dashboard-view" class="p-8 flex flex-col justify-center items-center h-full">
+                <div class="max-w-3xl w-full text-center mb-8">
+                    <h2 class="text-3xl font-extrabold text-stone-800 mb-4">환영합니다!</h2>
+                    <p class="text-lg text-stone-600">
+                        이 워크북은 파이썬의 필수 문법을 통합적으로 연습할 수 있도록 설계되었습니다. 
+                        좌측에서 문제를 선택하여 학습을 시작하세요. 아래 차트는 20개의 문제에 포함된 핵심 문법 요소의 출제 빈도를 나타냅니다.
+                    </p>
+                </div>
+                
+                <div class="w-full bg-white p-6 rounded-xl shadow-sm border border-stone-200">
+                    <h3 class="text-center font-bold text-stone-700 mb-4">&#128202; 문법 요소별 출제 빈도</h3>
+                    <div class="chart-container">
+                        <canvas id="conceptChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Problem Detail Section (Hidden initially) -->
+            <div id="problem-view" class="hidden flex-col h-full">
+                <!-- Intro Paragraph for Problem Section -->
+                <div class="bg-teal-50 border-b border-teal-100 p-6 shrink-0">
+                    <h2 class="text-sm font-semibold text-teal-800 uppercase tracking-wide mb-1">실습 문제</h2>
+                    <p class="text-teal-900">제시된 요구사항을 읽고 파이썬 코드를 직접 구상해 보세요. 우측 하단의 버튼을 통해 정답을 확인할 수 있습니다.</p>
+                </div>
+
+                <div class="p-8 flex-1 flex flex-col max-w-4xl mx-auto w-full">
+                    <div class="flex justify-between items-start mb-6">
+                        <h3 id="prob-title" class="text-2xl font-bold text-stone-900">문제 제목</h3>
+                        <button id="mark-done-btn" class="px-3 py-1 bg-stone-200 text-stone-700 text-sm rounded-md hover:bg-stone-300 font-medium transition-colors">
+                            &#10004; 완료 표시
+                        </button>
+                    </div>
+                    
+                    <div id="prob-tags" class="flex flex-wrap gap-2 mb-6">
+                        <!-- Tags injected here -->
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl border border-stone-200 shadow-sm mb-6">
+                        <h4 class="font-bold text-stone-700 mb-2">&#128221; 요구사항</h4>
+                        <p id="prob-desc" class="text-stone-600 leading-relaxed whitespace-pre-line">문제 설명이 들어갑니다.</p>
+                    </div>
+
+                    <!-- Action Area -->
+                    <div class="mt-auto">
+                        <button id="toggle-answer-btn" class="w-full py-4 bg-teal-600 text-white font-bold rounded-xl shadow hover:bg-teal-700 transition-colors flex justify-center items-center gap-2">
+                            <span>&#128161; 정답 및 해설 보기</span>
+                        </button>
+                        
+                        <div id="answer-block" class="hidden mt-4 bg-stone-900 rounded-xl overflow-hidden shadow-inner border border-stone-700">
+                            <div class="bg-stone-800 px-4 py-2 text-stone-400 text-xs flex justify-between items-center">
+                                <span>Python Solution</span>
+                                <span>&#128187;</span>
+                            </div>
+                            <pre class="p-4 text-stone-300 text-sm overflow-x-auto code-block"><code id="prob-code"></code></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // Data Storage: 20 Python Problems mapping to requested constraints
+        const problems = [
+            {
+                id: 1,
+                title: "1. 문자열 분리 및 데이터 타입 확인",
+                topics: ["split()", "내장함수", "type()", "f-string"],
+                desc: "사용자로부터 쉼표(,)로 구분된 숫자 문자열을 입력받았다고 가정합니다. (예: data = '10,20,30')\n이를 분리(split)하여 리스트로 만들고, 리스트의 첫 번째 요소의 데이터 타입을 확인하여 f-string으로 출력하는 코드를 작성하세요.",
+                code: `data = "10,20,30"
+# split()을 활용하여 리스트로 분리
+num_list = data.split(',')
+
+# 첫 번째 요소의 타입 확인 (type 내장함수)
+first_item_type = type(num_list[0])
+
+# f-string 출력
+print(f"분리된 리스트: {num_list}")
+print(f"첫 번째 요소 '{num_list[0]}'의 타입은 {first_item_type} 입니다.")`
+            },
+            {
+                id: 2,
+                title: "2. 짝수만 골라 정렬하기",
+                topics: ["반복문", "조건문", "append", "sort", "리스트 인덱싱"],
+                desc: "주어진 숫자 리스트에서 짝수만 골라 새로운 리스트에 추가(append)한 뒤, 오름차순으로 정렬(sort)하여 첫 번째 요소(인덱싱)를 출력하세요.\n[주어진 리스트: 15, 2, 8, 9, 12, 4, 7]",
+                code: `numbers = [15, 2, 8, 9, 12, 4, 7]
+even_numbers = []
+
+# 반복문과 조건문 사용
+for num in numbers:
+    if num % 2 == 0:
+        even_numbers.append(num) # append 메서드
+
+even_numbers.sort() # 오름차순 정렬
+
+print(f"정렬된 짝수 리스트: {even_numbers}")
+print(f"가장 작은 짝수(인덱싱 0): {even_numbers[0]}")`
+            },
+            {
+                id: 3,
+                title: "3. 중복 제거 후 내림차순 정렬",
+                topics: ["집합(set)", "sort", "리스트", "내장함수"],
+                desc: "다음 리스트에는 중복된 숫자들이 있습니다.\n집합(set) 자료형을 활용하여 중복을 제거한 후, 다시 리스트로 변환하여 내림차순으로 정렬(sort)하세요.\n[주어진 리스트: 5, 2, 8, 2, 5, 1, 9, 8]",
+                code: `raw_list = [5, 2, 8, 2, 5, 1, 9, 8]
+
+# set을 이용한 중복 제거 및 다시 list로 변환 (내장함수)
+unique_list = list(set(raw_list))
+
+# 내림차순 정렬 (sort 메서드)
+unique_list.sort(reverse=True)
+
+print(f"중복 제거 후 내림차순 정렬 결과: {unique_list}")`
+            },
+            {
+                id: 4,
+                title: "4. 학생 점수 딕셔너리 관리",
+                topics: ["딕셔너리", "반복문", "조건문", "f-string"],
+                desc: "학생 이름이 키(key), 점수가 값(value)인 딕셔너리가 있습니다. \n반복문을 사용하여 80점 이상인 학생의 이름만 찾아 f-string 형식으로 출력하세요.\n[scores = {'Alice': 85, 'Bob': 72, 'Charlie': 90, 'David': 65}]",
+                code: `scores = {'Alice': 85, 'Bob': 72, 'Charlie': 90, 'David': 65}
+
+print("--- 80점 이상 합격자 명단 ---")
+# 딕셔너리 반복문 (items() 메서드 활용)
+for name, score in scores.items():
+    if score >= 80: # 조건문
+        print(f"학생 이름: {name}, 점수: {score}점 (합격)")`
+            },
+            {
+                id: 5,
+                title: "5. 두 점 사이의 거리 계산 (외장함수)",
+                topics: ["튜플", "외장함수", "리스트 인덱싱", "f-string"],
+                desc: "2차원 평면상의 두 점의 좌표가 튜플로 주어졌습니다. point1 = (1, 2), point2 = (4, 6)\nmath 모듈(외장함수)을 불러와 두 점 사이의 거리를 계산하여 출력하세요.\n*거리 공식: 루트((x2-x1)^2 + (y2-y1)^2)",
+                code: `import math # 외장 모듈(함수)
+
+point1 = (1, 2) # 튜플
+point2 = (4, 6)
+
+# 튜플 인덱싱 활용
+dx = point2[0] - point1[0]
+dy = point2[1] - point1[1]
+
+# math.sqrt 내장(외장모듈) 함수 사용
+distance = math.sqrt(dx**2 + dy**2)
+
+print(f"점 {point1}과 {point2} 사이의 거리는 {distance} 입니다.")`
+            },
+            {
+                id: 6,
+                title: "6. 로또 번호 생성기",
+                topics: ["외장함수", "반복문", "집합(set)", "sort", "내장함수"],
+                desc: "random 모듈(외장함수)을 사용하여 1부터 45 사이의 중복 없는 숫자 6개를 생성합니다.\n집합(set)에 숫자를 추가하여 길이가 6이 될 때까지 반복(while문)한 뒤, 리스트로 변환하여 오름차순 정렬해 출력하세요.",
+                code: `import random
+
+lotto_numbers = set() # 빈 집합 생성
+
+# 내장함수 len()을 이용한 조건문
+while len(lotto_numbers) < 6:
+    num = random.randint(1, 45) # 외장함수
+    lotto_numbers.add(num)
+
+# 리스트 변환 및 정렬
+result = list(lotto_numbers)
+result.sort()
+
+print(f"이번 주 행운의 번호: {result}")`
+            },
+            {
+                id: 7,
+                title: "7. 문자열 내 단어 빈도수 계산",
+                topics: ["split()", "딕셔너리", "반복문", "조건문"],
+                desc: "다음 문장에서 단어별로 몇 번 등장했는지 딕셔너리로 정리하세요.\n대소문자는 구분하지 않고 전부 소문자로 처리합니다.\n[text = 'Apple banana apple orange Banana apple']",
+                code: `text = 'Apple banana apple orange Banana apple'
+
+# 소문자 변환 및 split()으로 분리
+words = text.lower().split()
+word_count = {} # 빈 딕셔너리
+
+for word in words:
+    # 조건문으로 딕셔너리 키 존재 여부 확인
+    if word in word_count:
+        word_count[word] += 1
+    else:
+        word_count[word] = 1
+
+print(f"단어별 빈도수: {word_count}")`
+            },
+            {
+                id: 8,
+                title: "8. 다양한 자료형 필터링 및 분류",
+                topics: ["type()", "반복문", "append", "리스트"],
+                desc: "리스트 안에 정수, 문자열, 실수가 섞여 있습니다. 반복문과 type() 함수를 사용하여 정수만 골라내어 integer_list라는 새 리스트에 append 하세요.\n[mixed = [1, 'hello', 3.14, 5, 'world', 9]]",
+                code: `mixed = [1, 'hello', 3.14, 5, 'world', 9]
+integer_list = []
+
+for item in mixed:
+    # type() 함수를 활용하여 자료형 확인
+    if type(item) == int:
+        integer_list.append(item) # 리스트에 추가
+
+print(f"원래 리스트: {mixed}")
+print(f"정수만 추출한 리스트: {integer_list}")`
+            },
+            {
+                id: 9,
+                title: "9. 내장함수를 활용한 기초 통계",
+                topics: ["튜플", "내장함수", "f-string"],
+                desc: "5과목의 시험 점수가 튜플 형태로 저장되어 있습니다. (85, 92, 78, 90, 88)\n파이썬의 내장함수(max, min, sum, len)를 활용하여 최고점, 최저점, 평균을 구하고 f-string으로 깔끔하게 출력하세요.",
+                code: `scores_tuple = (85, 92, 78, 90, 88) # 튜플
+
+# 파이썬 내장함수 활용
+highest = max(scores_tuple)
+lowest = min(scores_tuple)
+total = sum(scores_tuple)
+count = len(scores_tuple)
+
+average = total / count
+
+print(f"--- 성적 통계 ---")
+print(f"최고점: {highest}점")
+print(f"최저점: {lowest}점")
+print(f"평 균: {average:.1f}점")`
+            },
+            {
+                id: 10,
+                title: "10. 두 집합의 연산 (교집합/합집합)",
+                topics: ["집합(set)", "리스트", "f-string", "내장함수"],
+                desc: "A반 학생 목록 리스트와 B반 학생 목록 리스트가 있습니다. 이를 집합(set)으로 변환하여, 두 반 모두에 속한 학생(교집합)과 최소 한 반에라도 속한 학생 전체(합집합)를 출력하세요.\n[A = ['Kim', 'Lee', 'Park'], B = ['Park', 'Choi', 'Kim']]",
+                code: `list_A = ['Kim', 'Lee', 'Park']
+list_B = ['Park', 'Choi', 'Kim']
+
+# 리스트를 집합으로 변환
+set_A = set(list_A)
+set_B = set(list_B)
+
+# 교집합(&)과 합집합(|) 연산
+intersection = set_A & set_B
+union = set_A | set_B
+
+print(f"두 반에 모두 속한 학생(교집합): {list(intersection)}")
+print(f"전체 학생 목록(합집합): {list(union)}")`
+            },
+            {
+                id: 11,
+                title: "11. 날짜 데이터 가공 (datetime)",
+                topics: ["외장함수", "f-string", "조건문", "split()"],
+                desc: "datetime 외장 모듈을 불러와 현재 년, 월, 일을 가져오세요. \n만약 현재 '월(month)'이 6보다 크면 '하반기'를, 작거나 같으면 '상반기'를 출력하는 조건문을 작성하세요.",
+                code: `import datetime # 외장함수 모듈
+
+# 현재 시간 가져오기
+now = datetime.datetime.now()
+
+year = now.year
+month = now.month
+day = now.day
+
+print(f"오늘은 {year}년 {month}월 {day}일 입니다.")
+
+# 조건문을 통한 상/하반기 판별
+if month > 6:
+    print("현재는 하반기입니다.")
+else:
+    print("현재는 상반기입니다.")`
+            },
+            {
+                id: 12,
+                title: "12. 데이터 병합 (zip과 딕셔너리)",
+                topics: ["내장함수", "튜플", "딕셔너리", "f-string"],
+                desc: "키(항목 이름)가 들어있는 튜플과 값(가격)이 들어있는 튜플이 각각 존재합니다. \n내장함수 zip()을 사용하여 이 두 튜플을 하나의 딕셔너리로 병합하여 출력하세요.\n[keys = ('apple', 'banana', 'milk'), values = (1500, 2000, 2500)]",
+                code: `keys = ('apple', 'banana', 'milk') # 튜플
+values = (1500, 2000, 2500) # 튜플
+
+# zip() 내장함수로 묶고 dict()로 변환
+price_dict = dict(zip(keys, values))
+
+print(f"병합된 가격표 딕셔너리: {price_dict}")
+print(f"우유의 가격은 {price_dict['milk']}원 입니다.")`
+            },
+            {
+                id: 13,
+                title: "13. 다중 조건과 리스트 인덱싱",
+                topics: ["리스트 인덱싱", "조건문", "반복문", "f-string"],
+                desc: "학생들의 시험 점수가 들어있는 리스트가 있습니다. 점수에 따라 등급(A: 90이상, B: 80이상, C: 나머지)을 부여합니다.\n리스트의 인덱스(0, 1, 2...)를 학생 번호로 간주하고, 'x번 학생 등급: Y' 형식으로 전체 출력하세요.",
+                code: `scores = [75, 92, 88, 60, 95]
+
+# 내장함수 enumerate를 활용하여 인덱스와 값을 동시에 가져옴 (반복문)
+for index, score in enumerate(scores):
+    # 다중 조건문
+    if score >= 90:
+        grade = 'A'
+    elif score >= 80:
+        grade = 'B'
+    else:
+        grade = 'C'
+        
+    print(f"{index + 1}번 학생 점수: {score}, 등급: {grade}")`
+            },
+            {
+                id: 14,
+                title: "14. 문자열/리스트 슬라이싱 (고급 인덱싱)",
+                topics: ["리스트 인덱싱", "문자열", "내장함수"],
+                desc: "주어진 문자열 'PythonProgramming'의 길이를 내장함수(len)로 구하세요. \n이후 리스트/문자열 슬라이싱(인덱싱) 기법을 활용하여 1) 문자열을 거꾸로 뒤집은 결과와 2) 앞의 6글자('Python')만 잘라내어 출력하세요.",
+                code: `text = "PythonProgramming"
+
+# 1. 내장함수로 길이 구하기
+length = len(text)
+print(f"문자열 길이: {length}")
+
+# 2. 슬라이싱으로 거꾸로 뒤집기 [::-1]
+reversed_text = text[::-1]
+print(f"뒤집은 문자열: {reversed_text}")
+
+# 3. 앞의 6글자만 자르기 (인덱싱)
+sliced_text = text[0:6]
+print(f"추출된 문자열: {sliced_text}")`
+            },
+            {
+                id: 15,
+                title: "15. 딕셔너리 정렬 응용",
+                topics: ["딕셔너리", "sort", "내장함수", "f-string"],
+                desc: "상품명과 재고량이 딕셔너리에 저장되어 있습니다. 재고량(값)이 적은 순서대로(오름차순) 정렬하여 출력하세요. (힌트: sorted 내장함수와 람다 함수, 혹은 items() 활용)\n[stock = {'pen': 50, 'eraser': 20, 'note': 100}]",
+                code: `stock = {'pen': 50, 'eraser': 20, 'note': 100}
+
+# 딕셔너리의 items()를 가져와 sorted 내장함수 사용
+# key 매개변수에 lambda를 주어 value(x[1]) 기준으로 정렬
+sorted_stock = sorted(stock.items(), key=lambda x: x[1])
+
+print("--- 재고 부족 상품 순 정렬 ---")
+for item in sorted_stock:
+    # 튜플 형태로 반환되므로 인덱싱 활용
+    print(f"상품명: {item[0]}, 재고: {item[1]}개")`
+            },
+            {
+                id: 16,
+                title: "16. 특정 문자열 필터링",
+                topics: ["split()", "반복문", "조건문", "append"],
+                desc: "주어진 이메일 주소들 중, 특정 도메인('@gmail.com')을 사용하는 주소만 골라 새로운 리스트에 저장하세요.\n이메일은 띄어쓰기로 구분된 하나의 긴 문자열로 주어집니다. (split() 활용)",
+                code: `email_data = "test@gmail.com admin@naver.com user@gmail.com help@daum.net"
+
+# split()으로 문자열을 리스트로 분리
+email_list = email_data.split()
+
+gmail_users = []
+
+# 반복문과 조건문
+for email in email_list:
+    if "@gmail.com" in email:
+        gmail_users.append(email) # 리스트에 추가
+
+print(f"전체 이메일: {email_list}")
+print(f"Gmail 사용자만 추출: {gmail_users}")`
+            },
+            {
+                id: 17,
+                title: "17. 리스트 내포(Comprehension)와 연산",
+                topics: ["반복문", "리스트", "조건문"],
+                desc: "1부터 10까지의 숫자가 들어있는 리스트가 있습니다. 반복문을 사용하여 홀수에만 3을 곱한 새로운 리스트를 생성하세요. (append를 사용해도 되고 리스트 내포를 써도 좋습니다.)",
+                code: `numbers = list(range(1, 11)) # 1~10 리스트 생성
+
+# 방법 1: 빈 리스트와 append 활용
+result_append = []
+for n in numbers:
+    if n % 2 != 0: # 홀수 조건문
+        result_append.append(n * 3)
+
+# 방법 2: 리스트 컴프리헨션 (더 파이썬다운 방식)
+result_comp = [n * 3 for n in numbers if n % 2 != 0]
+
+print(f"원본 리스트: {numbers}")
+print(f"결과(append 방식): {result_append}")
+print(f"결과(내포 방식): {result_comp}")`
+            },
+            {
+                id: 18,
+                title: "18. 타입 체크와 유효성 검사",
+                topics: ["type()", "조건문", "내장함수", "f-string"],
+                desc: "사용자의 입력 데이터가 숫자인지 확인해야 합니다. 임의의 변수 user_input에 값(예: 1234 또는 'abcd')을 할당하고, 해당 값이 정수형(int)인지 type()으로 검사하세요. 문자열일 경우 숫자만으로 이루어졌는지 문자열 내장함수(isdigit)로 한 번 더 검사하는 다중 조건문을 작성하세요.",
+                code: `user_input = "1024" # 문자열 상태의 숫자 입력값이라 가정
+
+# 자료형(type) 검사 및 다중 조건
+if type(user_input) == int:
+    print(f"{user_input}은(는) 완벽한 정수형(int) 데이터입니다.")
+elif type(user_input) == str:
+    # 문자열 내장함수 isdigit() 활용
+    if user_input.isdigit():
+        converted_num = int(user_input)
+        print(f"문자열이지만 숫자로 변환 가능합니다. 변환 결과: {converted_num}, 타입: {type(converted_num)}")
+    else:
+        print("숫자로 변환할 수 없는 문자가 포함되어 있습니다.")
+else:
+    print("알 수 없는 데이터 타입입니다.")`
+            },
+            {
+                id: 19,
+                title: "19. 튜플 리스트의 정렬",
+                topics: ["튜플", "리스트", "sort", "반복문"],
+                desc: "학생 이름과 수학 점수가 튜플 형태로 묶인 리스트가 있습니다. \n[('Alice', 85), ('Bob', 92), ('Charlie', 78)] \n리스트의 sort() 메서드와 람다를 사용하여 '점수'를 기준으로 오름차순 정렬한 후 반복문을 통해 출력하세요.",
+                code: `students = [('Alice', 85), ('Bob', 92), ('Charlie', 78)]
+
+# 리스트의 sort() 메서드 활용
+# 튜플의 1번째 인덱스(점수)를 기준으로 정렬하도록 key 지정
+students.sort(key=lambda x: x[1])
+
+print("--- 수학 점수 오름차순 정렬 결과 ---")
+for student in students:
+    name = student[0]
+    score = student[1]
+    print(f"이름: {name}, 점수: {score}점")`
+            },
+            {
+                id: 20,
+                title: "20. 종합: 장바구니 가격 계산기",
+                topics: ["딕셔너리", "리스트", "split()", "반복문", "조건문", "f-string"],
+                desc: "[종합문제] 상품 가격표 딕셔너리(prices)가 주어집니다. 사용자가 쉼표(,)로 구분하여 구매할 상품 목록을 하나의 문자열로 제공합니다. (예: 'apple,banana,milk')\n이를 split()하여 리스트로 만들고, 반복문을 돌며 총 가격을 계산하세요. 만약 딕셔너리에 없는 상품이면 'X는 품절입니다'를 출력하고 넘어가세요. 총합이 5000원 이상이면 10%를 할인(조건문)하여 최종 가격을 f-string으로 출력하세요.",
+                code: `prices = {'apple': 1500, 'banana': 2000, 'milk': 2500, 'bread': 3000}
+input_data = "apple,candy,milk,bread" # 구매 목록
+
+# 1. split()을 이용한 문자열 분리
+cart = input_data.split(',')
+
+total_price = 0
+
+# 2. 반복문과 조건문을 이용한 가격 계산
+for item in cart:
+    if item in prices:
+        price = prices[item]
+        total_price += price
+        print(f"- {item} 추가: {price}원")
+    else:
+        print(f"- 경고: '{item}' 상품은 품절(또는 미등록)입니다.")
+
+print(f"\\n할인 전 총 금액: {total_price}원")
+
+# 3. 5000원 이상 할인 조건문
+if total_price >= 5000:
+    discount = int(total_price * 0.1)
+    total_price -= discount
+    print(f"10% 할인 적용! (-{discount}원)")
+
+# 4. f-string 결과 출력
+print(f"==> 고객님, 최종 결제 금액은 {total_price}원 입니다.")`
+            }
+        ];
+
+        // UI State
+        let completedProblems = new Set();
+        let currentProblemId = null;
+
+        // DOM Elements
+        const problemListEl = document.getElementById('problem-list');
+        const dashboardView = document.getElementById('dashboard-view');
+        const problemView = document.getElementById('problem-view');
+        const probTitle = document.getElementById('prob-title');
+        const probTags = document.getElementById('prob-tags');
+        const probDesc = document.getElementById('prob-desc');
+        const probCode = document.getElementById('prob-code');
+        const answerBlock = document.getElementById('answer-block');
+        const toggleAnswerBtn = document.getElementById('toggle-answer-btn');
+        const markDoneBtn = document.getElementById('mark-done-btn');
+        const progressText = document.getElementById('progress-text');
+
+        // Initialize App
+        function initApp() {
+            renderList();
+            initChart();
+            updateProgress();
+        }
+
+        // Render Sidebar List
+        function renderList() {
+            problemListEl.innerHTML = '';
+            problems.forEach(prob => {
+                const li = document.createElement('li');
+                li.className = `p-3 rounded-lg cursor-pointer transition-colors border border-transparent flex items-start gap-2 ${completedProblems.has(prob.id) ? 'bg-stone-100 text-stone-500' : 'hover:bg-stone-100'}`;
+                li.dataset.id = prob.id;
+                
+                // Truncate title for sidebar
+                const shortTitle = prob.title.length > 20 ? prob.title.substring(0, 20) + '...' : prob.title;
+                
+                li.innerHTML = `
+                    <span class="text-lg leading-none mt-1">${completedProblems.has(prob.id) ? '&#10004;' : '&#128196;'}</span>
+                    <div>
+                        <div class="font-medium text-sm ${completedProblems.has(prob.id) ? 'line-through' : ''}">${shortTitle}</div>
+                        <div class="text-xs mt-1 text-teal-600 flex gap-1 flex-wrap">
+                            ${prob.topics.slice(0, 2).map(t => `<span>#${t}</span>`).join('')}
+                        </div>
+                    </div>
+                `;
+                
+                li.addEventListener('click', () => selectProblem(prob.id));
+                problemListEl.appendChild(li);
+            });
+        }
+
+        // Handle Problem Selection
+        function selectProblem(id) {
+            currentProblemId = id;
+            const prob = problems.find(p => p.id === id);
+            if(!prob) return;
+
+            // Update UI Views
+            dashboardView.classList.add('hidden');
+            problemView.classList.remove('hidden');
+            problemView.classList.add('flex');
+
+            // Reset Answer Block
+            answerBlock.classList.add('hidden');
+            toggleAnswerBtn.innerHTML = '<span>&#128161; 정답 및 해설 보기</span>';
+            toggleAnswerBtn.classList.replace('bg-stone-500', 'bg-teal-600');
+            toggleAnswerBtn.classList.replace('hover:bg-stone-600', 'hover:bg-teal-700');
+
+            // Populate Content
+            probTitle.textContent = prob.title;
+            probDesc.textContent = prob.desc;
+            probCode.textContent = prob.code;
+
+            // Render Tags
+            probTags.innerHTML = prob.topics.map(t => 
+                `<span class="px-2 py-1 bg-teal-100 text-teal-800 text-xs rounded-md border border-teal-200">${t}</span>`
+            ).join('');
+
+            // Update Mark Done Button
+            if(completedProblems.has(id)) {
+                markDoneBtn.classList.replace('bg-stone-200', 'bg-teal-600');
+                markDoneBtn.classList.replace('text-stone-700', 'text-white');
+                markDoneBtn.innerHTML = '&#10004; 완료됨';
+            } else {
+                markDoneBtn.classList.replace('bg-teal-600', 'bg-stone-200');
+                markDoneBtn.classList.replace('text-white', 'text-stone-700');
+                markDoneBtn.innerHTML = '&#9744; 완료 표시';
+            }
+
+            // Highlight active in sidebar
+            Array.from(problemListEl.children).forEach(li => {
+                if(li.dataset.id == id) {
+                    li.classList.add('border-teal-300', 'bg-teal-50');
+                    li.classList.remove('hover:bg-stone-100');
+                } else {
+                    li.classList.remove('border-teal-300', 'bg-teal-50');
+                    if(!completedProblems.has(parseInt(li.dataset.id))) li.classList.add('hover:bg-stone-100');
+                }
+            });
+        }
+
+        // Toggle Answer Action
+        toggleAnswerBtn.addEventListener('click', () => {
+            if(answerBlock.classList.contains('hidden')) {
+                answerBlock.classList.remove('hidden');
+                toggleAnswerBtn.innerHTML = '<span>&#128065; 해설 숨기기</span>';
+                toggleAnswerBtn.classList.replace('bg-teal-600', 'bg-stone-500');
+                toggleAnswerBtn.classList.replace('hover:bg-teal-700', 'hover:bg-stone-600');
+            } else {
+                answerBlock.classList.add('hidden');
+                toggleAnswerBtn.innerHTML = '<span>&#128161; 정답 및 해설 보기</span>';
+                toggleAnswerBtn.classList.replace('bg-stone-500', 'bg-teal-600');
+                toggleAnswerBtn.classList.replace('hover:bg-stone-600', 'hover:bg-teal-700');
+            }
+        });
+
+        // Mark Done Action
+        markDoneBtn.addEventListener('click', () => {
+            if(!currentProblemId) return;
+            if(completedProblems.has(currentProblemId)) {
+                completedProblems.delete(currentProblemId);
+            } else {
+                completedProblems.add(currentProblemId);
+            }
+            updateProgress();
+            renderList(); // Re-render to update strikethrough styling
+            selectProblem(currentProblemId); // Re-select to keep view state
+        });
+
+        // Update Progress UI
+        function updateProgress() {
+            progressText.textContent = `${completedProblems.size} / 20`;
+            if(completedProblems.size === 20) {
+                progressText.classList.replace('text-teal-400', 'text-orange-400');
+            } else {
+                progressText.classList.replace('text-orange-400', 'text-teal-400');
+            }
+        }
+
+        // Initialize Chart.js based on topic frequency in problems
+        function initChart() {
+            const ctx = document.getElementById('conceptChart').getContext('2d');
+            
+            // Calculate frequency of each topic
+            const topicCounts = {};
+            problems.forEach(prob => {
+                prob.topics.forEach(topic => {
+                    topicCounts[topic] = (topicCounts[topic] || 0) + 1;
+                });
+            });
+
+            // Sort topics by frequency
+            const sortedTopics = Object.keys(topicCounts).sort((a, b) => topicCounts[b] - topicCounts[a]);
+            const topTopics = sortedTopics.slice(0, 10); // Show top 10 for clean chart
+            const dataCounts = topTopics.map(t => topicCounts[t]);
+
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: topTopics,
+                    datasets: [{
+                        label: '문항 포함 횟수',
+                        data: dataCounts,
+                        backgroundColor: 'rgba(13, 148, 136, 0.7)', // Tailwind teal-600 with opacity
+                        borderColor: 'rgba(13, 148, 136, 1)',
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(41, 37, 36, 0.9)',
+                            titleFont: { size: 14 },
+                            bodyFont: { size: 13 },
+                            padding: 10
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { stepSize: 1, color: '#78716c' },
+                            grid: { color: '#f5f5f4' }
+                        },
+                        x: {
+                            ticks: { 
+                                color: '#57534e',
+                                maxRotation: 45,
+                                minRotation: 45
+                            },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Run on load
+        window.addEventListener('DOMContentLoaded', initApp);
+
+    </script>
+</body>
+</html>
